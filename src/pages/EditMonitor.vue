@@ -234,6 +234,27 @@
                                 <input id="port" v-model="monitor.port" type="number" class="form-control" required min="0" max="65535" step="1">
                             </div>
 
+                            <!-- NTP limits (empty disables the check) -->
+                            <template v-if="monitor.type === 'ntp'">
+                                <div class="my-3">
+                                    <label for="ntp-expected-stratum" class="form-label">{{ $t("Expected Stratum") }}</label>
+                                    <input id="ntp-expected-stratum" v-model="monitor.ntpExpectedStratum" type="number" class="form-control" min="1" max="15" step="1">
+                                    <div class="form-text">{{ $t("ntpExpectedStratumDescription") }}</div>
+                                </div>
+
+                                <div class="my-3">
+                                    <label for="ntp-max-stratum" class="form-label">{{ $t("Maximum Stratum") }}</label>
+                                    <input id="ntp-max-stratum" v-model="monitor.ntpMaxStratum" type="number" class="form-control" min="1" max="15" step="1">
+                                    <div class="form-text">{{ $t("ntpMaxStratumDescription") }}</div>
+                                </div>
+
+                                <div class="my-3">
+                                    <label for="ntp-max-offset" class="form-label">{{ $t("Maximum Offset (ms)") }}</label>
+                                    <input id="ntp-max-offset" v-model="monitor.ntpMaxOffset" type="number" class="form-control" min="0.001" step="0.001">
+                                    <div class="form-text">{{ $t("ntpMaxOffsetDescription") }}</div>
+                                </div>
+                            </template>
+
                             <!-- DNS Resolver Server -->
                             <!-- For DNS Type -->
                             <template v-if="monitor.type === 'dns'">
@@ -894,6 +915,9 @@ const monitorDefaults = {
     kafkaProducerSsl: false,
     kafkaProducerAllowAutoTopicCreation: false,
     gamedigGivenPortOnly: true,
+    ntpExpectedStratum: null,
+    ntpMaxStratum: null,
+    ntpMaxOffset: null,
 };
 
 export default {
@@ -1175,11 +1199,13 @@ message HealthCheckResponse {
             }
 
             // Set default port for DNS if not already defined
-            if (! this.monitor.port || this.monitor.port === "53" || this.monitor.port === "1812") {
+            if (! this.monitor.port || this.monitor.port === "53" || this.monitor.port === "1812" || this.monitor.port === "123") {
                 if (this.monitor.type === "dns") {
                     this.monitor.port = "53";
                 } else if (this.monitor.type === "radius") {
                     this.monitor.port = "1812";
+                } else if (this.monitor.type === "ntp") {
+                    this.monitor.port = "123";
                 } else {
                     this.monitor.port = undefined;
                 }

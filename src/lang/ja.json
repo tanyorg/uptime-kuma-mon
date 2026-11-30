@@ -553,9 +553,12 @@
     "A list of Notification Services can be found in Home Assistant under \"Developer Tools > Services\" search for \"notification\" to find your device/phone name.": "通知サービスの一覧からデバイス名を見つけるには、Home Assistantの「開発者ツール > サービス」から通知で検索してください。",
     "Notify Channel": "通知チャンネル",
     "Icon Emoji": "絵文字アイコン",
-    "ntp": "NTP",
     "ntpResponse": "応答時間",
     "ntpAvgResponse": "平均応答時間",
-    "Expected Stratum": "期待されるストラタム",
-    "Current Stratum": "現在のストラタム"
+    "Expected Stratum": "期待するストラタム",
+    "ntpExpectedStratumDescription": "サーバーのストラタムがこの値と一致しない場合にダウンとします。空欄で無効。",
+    "Maximum Stratum": "最大ストラタム",
+    "ntpMaxStratumDescription": "サーバーのストラタムがこの値より大きい場合にダウンとします。空欄で無効。",
+    "Maximum Offset (ms)": "最大オフセット (ms)",
+    "ntpMaxOffsetDescription": "このサーバーとの時刻オフセットの絶対値がこの値を超えた場合にダウンとします。空欄で無効。"
 }
