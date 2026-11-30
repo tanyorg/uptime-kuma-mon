@@ -6,9 +6,11 @@
 
 ## Key Feature: NTP Monitoring
 
-The primary objective of this project is to provide integrated **NTP (Network Time Protocol)** checks, a feature not present in the standard version.
+Uptime Kuma 2.x ships an **NTP (Network Time Protocol)** monitor. This fork, based on Uptime Kuma 2.5.12, makes that check precise enough for LAN stratum 1 servers.
 
 -   **NTP Server Health**: Monitor the responsiveness and synchronization status of your NTP servers.
+-   **Validated replies**: Requests carry a random nonce; replies are matched by origin timestamp and checked for mode, version, Kiss-o'-Death, leap indicator 3 and stratum 16 (RFC 5905).
+-   **Sub-millisecond precision**: Offset, delay and round-trip time are measured with microsecond resolution, and time offset thresholds accept fractional milliseconds (e.g. 0.5 ms).
 -   **Future Roadmap**: We are committed to further expanding the NTP monitoring suite, focusing on enhancing features such as detailed status metrics and offset visualization.
 
 ## Screenshots
