@@ -795,6 +795,9 @@ let needSetup = false;
                 bean.kafkaProducerAllowAutoTopicCreation =
                     monitor.kafkaProducerAllowAutoTopicCreation;
                 bean.gamedigGivenPortOnly = monitor.gamedigGivenPortOnly;
+                bean.ntpExpectedStratum = monitor.ntpExpectedStratum;
+                bean.ntpMaxStratum = monitor.ntpMaxStratum;
+                bean.ntpMaxOffset = monitor.ntpMaxOffset;
 
                 bean.validate();
 

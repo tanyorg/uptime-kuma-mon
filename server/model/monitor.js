@@ -147,6 +147,9 @@ class Monitor extends BeanModel {
             kafkaProducerSsl: this.getKafkaProducerSsl(),
             kafkaProducerAllowAutoTopicCreation: this.getKafkaProducerAllowAutoTopicCreation(),
             kafkaProducerMessage: this.kafkaProducerMessage,
+            ntpExpectedStratum: this.ntpExpectedStratum,
+            ntpMaxStratum: this.ntpMaxStratum,
+            ntpMaxOffset: this.ntpMaxOffset,
             screenshot,
         };
 
@@ -1584,6 +1587,29 @@ class Monitor extends BeanModel {
         }
         if (this.interval < MIN_INTERVAL_SECOND) {
             throw new Error(`Interval cannot be less than ${MIN_INTERVAL_SECOND} seconds`);
+        }
+
+        // Optional NTP limits: an empty value disables the check
+        for (const field of [ "ntpExpectedStratum", "ntpMaxStratum", "ntpMaxOffset" ]) {
+            if (this[field] === "" || this[field] === undefined) {
+                this[field] = null;
+            }
+        }
+        for (const field of [ "ntpExpectedStratum", "ntpMaxStratum" ]) {
+            if (this[field] !== null) {
+                const stratum = Number(this[field]);
+                if (!Number.isInteger(stratum) || stratum < 1 || stratum > 15) {
+                    throw new Error("Stratum must be an integer between 1 and 15");
+                }
+                this[field] = stratum;
+            }
+        }
+        if (this.ntpMaxOffset !== null) {
+            const offset = Number(this.ntpMaxOffset);
+            if (!Number.isFinite(offset) || offset <= 0) {
+                throw new Error("Maximum offset must be a positive number of milliseconds");
+            }
+            this.ntpMaxOffset = offset;
         }
     }
 
