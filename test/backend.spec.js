@@ -444,6 +444,7 @@ describe("Test NTP monitor type", () => {
         expect(formatMessage(r)).toBe(
             "Stratum 1 (GPS), offset +5.000 ms, delay 20.000 ms, server time 2026-11-30T00:00:00.016Z"
         );
+        expect(formatMessage({ ...r, offsetMs: -0.0002 })).toMatch(/offset \+0\.000 ms,/);
     });
 
     /**

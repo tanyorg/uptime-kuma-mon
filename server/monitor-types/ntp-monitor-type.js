@@ -222,8 +222,9 @@ function checkLimits(result, { expectedStratum, maxStratum, maxOffset }) {
  * @returns {string} Formatted value with unit
  */
 function formatMs(ms, signed = false) {
-    const s = ms.toFixed(3);
-    return `${signed && ms >= 0 ? "+" : ""}${s} ms`;
+    // Avoid "-0.000" for tiny negative values
+    const value = Math.abs(ms) < 0.0005 ? 0 : ms;
+    return `${signed && value >= 0 ? "+" : ""}${value.toFixed(3)} ms`;
 }
 
 /**
