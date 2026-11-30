@@ -481,4 +481,3 @@ module.exports = {
 const { RealBrowserMonitorType } = require("./monitor-types/real-browser-monitor-type");
 const { TailscalePing } = require("./monitor-types/tailscale-ping");
 const { NtpMonitor } = require("./monitor-types/ntp-monitor-type");
-UptimeKumaServer.monitorTypeList["ntp"] = new NtpMonitor();
