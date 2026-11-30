@@ -11,7 +11,19 @@ Uptime Kuma 2.x ships an **NTP (Network Time Protocol)** monitor. This fork, bas
 - **NTP Server Health**: Monitor the responsiveness and synchronization status of your NTP servers.
 - **Validated replies**: Requests carry a random nonce; replies are matched by origin timestamp and checked for mode, version, Kiss-o'-Death, leap indicator 3 and stratum 16 (RFC 5905).
 - **Sub-millisecond precision**: Offset, delay and round-trip time are measured with microsecond resolution, and time offset thresholds accept fractional milliseconds (e.g. 0.5 ms).
-- **Future Roadmap**: We are committed to further expanding the NTP monitoring suite, focusing on enhancing features such as detailed status metrics and offset visualization.
+- **Planned**: offset graph.
+
+### Thresholds
+
+A monitor goes DOWN when a value **reaches or exceeds** its threshold (Uptime Kuma 2.x semantics):
+
+| Setting                        | DOWN when                    | Example                         |
+| ------------------------------ | ---------------------------- | ------------------------------- |
+| Stratum threshold              | stratum >= threshold         | Set 3 to accept stratum 1 and 2 |
+| Time offset threshold (ms)     | \|offset\| >= threshold      | 0.5 for a LAN stratum 1 server  |
+| Root dispersion threshold (ms) | root dispersion >= threshold | Default 500                     |
+
+Regardless of the thresholds, a server that is unsynchronized (stratum 16 or leap indicator 3) or answers with a Kiss-o'-Death packet is DOWN.
 
 ## Screenshots
 
@@ -27,16 +39,23 @@ This project is built upon the solid foundation of the original tool:
 
 ## Installation
 
-You can deploy **uptime-kuma-mon** using Docker.
+The image is built from the official `louislam/uptime-kuma:2.5.12` image with this fork's server code and frontend on top (`Dockerfile.custom`). The frontend is built on the host, which needs Node.js 20.4 or later.
 
 ```bash
-# Clone the repository
-git clone [https://github.com/tanyorg/uptime-kuma-mon.git](https://github.com/tanyorg/uptime-kuma-mon.git)
+git clone https://github.com/tanyorg/uptime-kuma-mon.git
 cd uptime-kuma-mon
 
-# Launch via Docker Compose
-docker-compose up -d
+# Build the frontend (dist/)
+npm ci
+npm run build
+
+# Build and run the image
+docker build -f Dockerfile.custom -t uptime-kuma-mon .
+docker run -d --name uptime-kuma-mon --restart unless-stopped \
+    -p 3001:3001 -v "$PWD/data:/app/data" uptime-kuma-mon
 ```
+
+Note: `compose.yaml` in this repository is the upstream one and runs the official image, not this fork.
 
 ## License
 
