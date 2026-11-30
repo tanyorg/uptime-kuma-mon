@@ -2,40 +2,11 @@ const https = require("https");
 const dayjs = require("dayjs");
 const axios = require("axios");
 const { Prometheus } = require("../prometheus");
-const {
-    log,
-    UP,
-    DOWN,
-    PENDING,
-    MAINTENANCE,
-    flipStatus,
-    TimeLogger,
-    MAX_INTERVAL_SECOND,
-    MIN_INTERVAL_SECOND,
-    SQL_DATETIME_FORMAT,
+const { log, UP, DOWN, PENDING, MAINTENANCE, flipStatus, TimeLogger, MAX_INTERVAL_SECOND, MIN_INTERVAL_SECOND,
+    SQL_DATETIME_FORMAT
 } = require("../../src/util");
-const {
-    tcping,
-    ping,
-    dnsResolve,
-    checkCertificate,
-    checkStatusCode,
-    getTotalClientInRoom,
-    setting,
-    mssqlQuery,
-    postgresQuery,
-    mysqlQuery,
-    mqttAsync,
-    setSetting,
-    httpNtlm,
-    radius,
-    grpcQuery,
-    redisPingAsync,
-    mongodbPing,
-    kafkaProducerAsync,
-    getOidcTokenClientCredentials,
-    rootCertificatesFingerprints,
-    axiosAbortSignal,
+const { tcping, ping, dnsResolve, checkCertificate, checkStatusCode, getTotalClientInRoom, setting, mssqlQuery, postgresQuery, mysqlQuery, mqttAsync, setSetting, httpNtlm, radius, grpcQuery,
+    redisPingAsync, mongodbPing, kafkaProducerAsync, getOidcTokenClientCredentials, rootCertificatesFingerprints, axiosAbortSignal
 } = require("../util-server");
 const { R } = require("redbean-node");
 const { BeanModel } = require("redbean-node/dist/bean-model");
@@ -63,6 +34,7 @@ const rootCertificates = rootCertificatesFingerprints();
  *      3 = MAINTENANCE
  */
 class Monitor extends BeanModel {
+
     /**
      * Return an object that ready to parse to JSON for public
      * Only show necessary data to public
@@ -84,15 +56,8 @@ class Monitor extends BeanModel {
             obj.tags = await this.getTags();
         }
 
-        if (
-            certExpiry &&
-            (this.type === "http" ||
-                this.type === "keyword" ||
-                this.type === "json-query") &&
-            this.getURLProtocol() === "https:"
-        ) {
-            const { certExpiryDaysRemaining, validCert } =
-                await this.getCertExpiry(this.id);
+        if (certExpiry && (this.type === "http" || this.type === "keyword" || this.type === "json-query") && this.getURLProtocol() === "https:") {
+            const { certExpiryDaysRemaining, validCert } = await this.getCertExpiry(this.id);
             obj.certExpiryDaysRemaining = certExpiryDaysRemaining;
             obj.validCert = validCert;
         }
@@ -105,6 +70,7 @@ class Monitor extends BeanModel {
      * @returns {Object}
      */
     async toJSON(includeSensitiveData = true) {
+
         let notificationIDList = {};
 
         let list = await R.find("monitor_notification", " monitor_id = ? ", [
@@ -120,10 +86,7 @@ class Monitor extends BeanModel {
         let screenshot = null;
 
         if (this.type === "real-browser") {
-            screenshot =
-                "/screenshots/" +
-                jwt.sign(this.id, UptimeKumaServer.getInstance().jwtSecret) +
-                ".png";
+            screenshot = "/screenshots/" + jwt.sign(this.id, UptimeKumaServer.getInstance().jwtSecret) + ".png";
         }
 
         let data = {
@@ -140,7 +103,7 @@ class Monitor extends BeanModel {
             maxretries: this.maxretries,
             weight: this.weight,
             active: await this.isActive(),
-            forceInactive: !(await Monitor.isParentActive(this.id)),
+            forceInactive: !await Monitor.isParentActive(this.id),
             type: this.type,
             timeout: this.timeout,
             interval: this.interval,
@@ -182,9 +145,11 @@ class Monitor extends BeanModel {
             kafkaProducerTopic: this.kafkaProducerTopic,
             kafkaProducerBrokers: JSON.parse(this.kafkaProducerBrokers),
             kafkaProducerSsl: this.getKafkaProducerSsl(),
-            kafkaProducerAllowAutoTopicCreation:
-                this.getKafkaProducerAllowAutoTopicCreation(),
+            kafkaProducerAllowAutoTopicCreation: this.getKafkaProducerAllowAutoTopicCreation(),
             kafkaProducerMessage: this.kafkaProducerMessage,
+            ntpExpectedStratum: this.ntpExpectedStratum,
+            ntpMaxStratum: this.ntpMaxStratum,
+            ntpMaxOffset: this.ntpMaxOffset,
             screenshot,
         };
 
@@ -214,9 +179,7 @@ class Monitor extends BeanModel {
                 tlsCa: this.tlsCa,
                 tlsCert: this.tlsCert,
                 tlsKey: this.tlsKey,
-                kafkaProducerSaslOptions: JSON.parse(
-                    this.kafkaProducerSaslOptions,
-                ),
+                kafkaProducerSaslOptions: JSON.parse(this.kafkaProducerSaslOptions),
             };
         }
 
@@ -225,13 +188,13 @@ class Monitor extends BeanModel {
     }
 
     /**
-     * Checks if the monitor is active based on itself and its parents
-     * @returns {Promise<Boolean>}
-     */
+	 * Checks if the monitor is active based on itself and its parents
+	 * @returns {Promise<Boolean>}
+	 */
     async isActive() {
         const parentActive = await Monitor.isParentActive(this.id);
 
-        return this.active === 1 && parentActive;
+        return (this.active === 1) && parentActive;
     }
 
     /**
@@ -239,10 +202,7 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>[]>}
      */
     async getTags() {
-        return await R.getAll(
-            "SELECT mt.*, tag.name, tag.color FROM monitor_tag mt JOIN tag ON mt.tag_id = tag.id WHERE mt.monitor_id = ? ORDER BY tag.name",
-            [ this.id ],
-        );
+        return await R.getAll("SELECT mt.*, tag.name, tag.color FROM monitor_tag mt JOIN tag ON mt.tag_id = tag.id WHERE mt.monitor_id = ? ORDER BY tag.name", [ this.id ]);
     }
 
     /**
@@ -251,24 +211,22 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>>}
      */
     async getCertExpiry(monitorID) {
-        let tlsInfoBean = await R.findOne(
-            "monitor_tls_info",
-            "monitor_id = ?",
-            [ monitorID ],
-        );
+        let tlsInfoBean = await R.findOne("monitor_tls_info", "monitor_id = ?", [
+            monitorID,
+        ]);
         let tlsInfo;
         if (tlsInfoBean) {
             tlsInfo = JSON.parse(tlsInfoBean?.info_json);
             if (tlsInfo?.valid && tlsInfo?.certInfo?.daysRemaining) {
                 return {
                     certExpiryDaysRemaining: tlsInfo.certInfo.daysRemaining,
-                    validCert: true,
+                    validCert: true
                 };
             }
         }
         return {
             certExpiryDaysRemaining: "",
-            validCert: false,
+            validCert: false
         };
     }
 
@@ -362,9 +320,10 @@ class Monitor extends BeanModel {
         this.prometheus = new Prometheus(this);
 
         const beat = async () => {
+
             let beatInterval = this.interval;
 
-            if (!beatInterval) {
+            if (! beatInterval) {
                 beatInterval = 1;
             }
 
@@ -380,11 +339,9 @@ class Monitor extends BeanModel {
             let tlsInfo = undefined;
 
             if (!previousBeat || this.type === "push") {
-                previousBeat = await R.findOne(
-                    "heartbeat",
-                    " monitor_id = ? ORDER BY time DESC",
-                    [ this.id ],
-                );
+                previousBeat = await R.findOne("heartbeat", " monitor_id = ? ORDER BY time DESC", [
+                    this.id,
+                ]);
             }
 
             const isFirstBeat = !previousBeat;
@@ -401,10 +358,7 @@ class Monitor extends BeanModel {
 
             // Duration
             if (!isFirstBeat) {
-                bean.duration = dayjs(bean.time).diff(
-                    dayjs(previousBeat.time),
-                    "second",
-                );
+                bean.duration = dayjs(bean.time).diff(dayjs(previousBeat.time), "second");
             } else {
                 bean.duration = 0;
             }
@@ -430,24 +384,15 @@ class Monitor extends BeanModel {
                                 // Ignore inactive childs
                                 continue;
                             }
-                            const lastBeat = await Monitor.getPreviousHeartbeat(
-                                child.id,
-                            );
+                            const lastBeat = await Monitor.getPreviousHeartbeat(child.id);
 
                             // Only change state if the monitor is in worse conditions then the ones before
                             // lastBeat.status could be null
                             if (!lastBeat) {
                                 bean.status = PENDING;
-                            } else if (
-                                bean.status === UP &&
-                                (lastBeat.status === PENDING ||
-                                    lastBeat.status === DOWN)
-                            ) {
+                            } else if (bean.status === UP && (lastBeat.status === PENDING || lastBeat.status === DOWN)) {
                                 bean.status = lastBeat.status;
-                            } else if (
-                                bean.status === PENDING &&
-                                lastBeat.status === DOWN
-                            ) {
+                            } else if (bean.status === PENDING && lastBeat.status === DOWN) {
                                 bean.status = lastBeat.status;
                             }
                         }
@@ -460,11 +405,8 @@ class Monitor extends BeanModel {
                         bean.status = PENDING;
                         bean.msg = "Group empty";
                     }
-                } else if (
-                    this.type === "http" ||
-                    this.type === "keyword" ||
-                    this.type === "json-query"
-                ) {
+
+                } else if (this.type === "http" || this.type === "keyword" || this.type === "json-query") {
                     // Do not do any queries/high loading things before the "bean.ping"
                     let startTime = dayjs().valueOf();
 
@@ -472,12 +414,7 @@ class Monitor extends BeanModel {
                     let basicAuthHeader = {};
                     if (this.auth_method === "basic") {
                         basicAuthHeader = {
-                            Authorization:
-                                "Basic " +
-                                this.encodeBase64(
-                                    this.basic_auth_user,
-                                    this.basic_auth_pass,
-                                ),
+                            "Authorization": "Basic " + this.encodeBase64(this.basic_auth_user, this.basic_auth_pass),
                         };
                     }
 
@@ -486,73 +423,37 @@ class Monitor extends BeanModel {
                     let oauth2AuthHeader = {};
                     if (this.auth_method === "oauth2-cc") {
                         try {
-                            if (
-                                this.oauthAccessToken === undefined ||
-                                new Date(
-                                    this.oauthAccessToken.expires_at * 1000,
-                                ) <= new Date()
-                            ) {
-                                log.debug(
-                                    "monitor",
-                                    `[${this.name}] The oauth access-token undefined or expired. Requesting a new one`,
-                                );
-                                this.oauthAccessToken =
-                                    await getOidcTokenClientCredentials(
-                                        this.oauth_token_url,
-                                        this.oauth_client_id,
-                                        this.oauth_client_secret,
-                                        this.oauth_scopes,
-                                        this.oauth_auth_method,
-                                    );
-                                log.debug(
-                                    "monitor",
-                                    `[${this.name}] Obtained oauth access-token. Expires at ${new Date(this.oauthAccessToken.expires_at * 1000)}`,
-                                );
+                            if (this.oauthAccessToken === undefined || new Date(this.oauthAccessToken.expires_at * 1000) <= new Date()) {
+                                log.debug("monitor", `[${this.name}] The oauth access-token undefined or expired. Requesting a new one`);
+                                this.oauthAccessToken = await getOidcTokenClientCredentials(this.oauth_token_url, this.oauth_client_id, this.oauth_client_secret, this.oauth_scopes, this.oauth_auth_method);
+                                log.debug("monitor", `[${this.name}] Obtained oauth access-token. Expires at ${new Date(this.oauthAccessToken.expires_at * 1000)}`);
                             }
                             oauth2AuthHeader = {
-                                Authorization:
-                                    this.oauthAccessToken.token_type +
-                                    " " +
-                                    this.oauthAccessToken.access_token,
+                                "Authorization": this.oauthAccessToken.token_type + " " + this.oauthAccessToken.access_token,
                             };
                         } catch (e) {
-                            throw new Error(
-                                "The oauth config is invalid. " + e.message,
-                            );
+                            throw new Error("The oauth config is invalid. " + e.message);
                         }
                     }
 
                     const httpsAgentOptions = {
                         maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
                         rejectUnauthorized: !this.getIgnoreTls(),
-                        secureOptions:
-                            crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
+                        secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
                     };
 
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] Prepare Options for axios`,
-                    );
+                    log.debug("monitor", `[${this.name}] Prepare Options for axios`);
 
                     let contentType = null;
                     let bodyValue = null;
 
-                    if (
-                        this.body &&
-                        typeof this.body === "string" &&
-                        this.body.trim().length > 0
-                    ) {
-                        if (
-                            !this.httpBodyEncoding ||
-                            this.httpBodyEncoding === "json"
-                        ) {
+                    if (this.body && (typeof this.body === "string" && this.body.trim().length > 0)) {
+                        if (!this.httpBodyEncoding || this.httpBodyEncoding === "json") {
                             try {
                                 bodyValue = JSON.parse(this.body);
                                 contentType = "application/json";
                             } catch (e) {
-                                throw new Error(
-                                    "Your JSON body is invalid. " + e.message,
-                                );
+                                throw new Error("Your JSON body is invalid. " + e.message);
                             }
                         } else if (this.httpBodyEncoding === "xml") {
                             bodyValue = this.body;
@@ -566,21 +467,16 @@ class Monitor extends BeanModel {
                         method: (this.method || "get").toLowerCase(),
                         timeout: this.timeout * 1000,
                         headers: {
-                            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
+                            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9",
                             "User-Agent": "Uptime-Kuma/" + version,
-                            ...(contentType
-                                ? { "Content-Type": contentType }
-                                : {}),
-                            ...basicAuthHeader,
-                            ...oauth2AuthHeader,
-                            ...(this.headers ? JSON.parse(this.headers) : {}),
+                            ...(contentType ? { "Content-Type": contentType } : {}),
+                            ...(basicAuthHeader),
+                            ...(oauth2AuthHeader),
+                            ...(this.headers ? JSON.parse(this.headers) : {})
                         },
                         maxRedirects: this.maxredirects,
                         validateStatus: (status) => {
-                            return checkStatusCode(
-                                status,
-                                this.getAcceptedStatuscodes(),
-                            );
+                            return checkStatusCode(status, this.getAcceptedStatuscodes());
                         },
                         signal: axiosAbortSignal((this.timeout + 10) * 1000),
                     };
@@ -593,10 +489,9 @@ class Monitor extends BeanModel {
                         const proxy = await R.load("proxy", this.proxy_id);
 
                         if (proxy && proxy.active) {
-                            const { httpAgent, httpsAgent } =
-                                Proxy.createAgents(proxy, {
-                                    httpsAgentOptions: httpsAgentOptions,
-                                });
+                            const { httpAgent, httpsAgent } = Proxy.createAgents(proxy, {
+                                httpsAgentOptions: httpsAgentOptions,
+                            });
 
                             options.proxy = false;
                             options.httpAgent = httpAgent;
@@ -610,41 +505,29 @@ class Monitor extends BeanModel {
 
                     if (this.auth_method === "mtls") {
                         if (this.tlsCert !== null && this.tlsCert !== "") {
-                            options.httpsAgent.options.cert = Buffer.from(
-                                this.tlsCert,
-                            );
+                            options.httpsAgent.options.cert = Buffer.from(this.tlsCert);
                         }
                         if (this.tlsCa !== null && this.tlsCa !== "") {
-                            options.httpsAgent.options.ca = Buffer.from(
-                                this.tlsCa,
-                            );
+                            options.httpsAgent.options.ca = Buffer.from(this.tlsCa);
                         }
                         if (this.tlsKey !== null && this.tlsKey !== "") {
-                            options.httpsAgent.options.key = Buffer.from(
-                                this.tlsKey,
-                            );
+                            options.httpsAgent.options.key = Buffer.from(this.tlsKey);
                         }
                     }
 
                     let tlsInfo = {};
                     // Store tlsInfo when secureConnect event is emitted
                     // The keylog event listener is a workaround to access the tlsSocket
-                    options.httpsAgent.once(
-                        "keylog",
-                        async (line, tlsSocket) => {
-                            tlsSocket.once("secureConnect", async () => {
-                                tlsInfo = checkCertificate(tlsSocket);
-                                tlsInfo.valid = tlsSocket.authorized || false;
+                    options.httpsAgent.once("keylog", async (line, tlsSocket) => {
+                        tlsSocket.once("secureConnect", async () => {
+                            tlsInfo = checkCertificate(tlsSocket);
+                            tlsInfo.valid = tlsSocket.authorized || false;
 
-                                await this.handleTlsInfo(tlsInfo);
-                            });
-                        },
-                    );
+                            await this.handleTlsInfo(tlsInfo);
+                        });
+                    });
 
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] Axios Options: ${JSON.stringify(options)}`,
-                    );
+                    log.debug("monitor", `[${this.name}] Axios Options: ${JSON.stringify(options)}`);
                     log.debug("monitor", `[${this.name}] Axios Request`);
 
                     // Make Request
@@ -655,10 +538,7 @@ class Monitor extends BeanModel {
 
                     // fallback for if kelog event is not emitted, but we may still have tlsInfo,
                     // e.g. if the connection is made through a proxy
-                    if (
-                        this.getUrl()?.protocol === "https:" &&
-                        tlsInfo.valid === undefined
-                    ) {
+                    if (this.getUrl()?.protocol === "https:" && tlsInfo.valid === undefined) {
                         const tlsSocket = res.request.res.socket;
 
                         if (tlsSocket) {
@@ -669,16 +549,14 @@ class Monitor extends BeanModel {
                         }
                     }
 
-                    if (
-                        process.env.UPTIME_KUMA_LOG_RESPONSE_BODY_MONITOR_ID ===
-                        this.id
-                    ) {
+                    if (process.env.UPTIME_KUMA_LOG_RESPONSE_BODY_MONITOR_ID === this.id) {
                         log.info("monitor", res.data);
                     }
 
                     if (this.type === "http") {
                         bean.status = UP;
                     } else if (this.type === "keyword") {
+
                         let data = res.data;
 
                         // Convert to string for object/array
@@ -688,35 +566,22 @@ class Monitor extends BeanModel {
 
                         let keywordFound = data.includes(this.keyword);
                         if (keywordFound === !this.isInvertKeyword()) {
-                            bean.msg +=
-                                ", keyword " +
-                                (keywordFound ? "is" : "not") +
-                                " found";
+                            bean.msg += ", keyword " + (keywordFound ? "is" : "not") + " found";
                             bean.status = UP;
                         } else {
-                            data = data
-                                .replace(/<[^>]*>?|[\n\r]|\s+/gm, " ")
-                                .trim();
+                            data = data.replace(/<[^>]*>?|[\n\r]|\s+/gm, " ").trim();
                             if (data.length > 50) {
                                 data = data.substring(0, 47) + "...";
                             }
-                            throw new Error(
-                                bean.msg +
-                                    ", but keyword is " +
-                                    (keywordFound ? "present" : "not") +
-                                    " in [" +
-                                    data +
-                                    "]",
-                            );
+                            throw new Error(bean.msg + ", but keyword is " +
+                                (keywordFound ? "present" : "not") + " in [" + data + "]");
                         }
+
                     } else if (this.type === "json-query") {
                         let data = res.data;
 
                         // convert data to object
-                        if (
-                            typeof data === "string" &&
-                            res.headers["content-type"] !== "application/json"
-                        ) {
+                        if (typeof data === "string" && res.headers["content-type"] !== "application/json") {
                             try {
                                 data = JSON.parse(data);
                             } catch (_) {
@@ -732,18 +597,15 @@ class Monitor extends BeanModel {
                             bean.msg += ", expected value is found";
                             bean.status = UP;
                         } else {
-                            throw new Error(
-                                bean.msg +
-                                    ", but value is not equal to expected value, value was: [" +
-                                    result +
-                                    "]",
-                            );
+                            throw new Error(bean.msg + ", but value is not equal to expected value, value was: [" + result + "]");
                         }
                     }
+
                 } else if (this.type === "port") {
                     bean.ping = await tcping(this.hostname, this.port);
                     bean.msg = "";
                     bean.status = UP;
+
                 } else if (this.type === "ping") {
                     bean.ping = await ping(this.hostname, this.packetSize);
                     bean.msg = "";
@@ -752,20 +614,10 @@ class Monitor extends BeanModel {
                     let startTime = dayjs().valueOf();
                     let dnsMessage = "";
 
-                    let dnsRes = await dnsResolve(
-                        this.hostname,
-                        this.dns_resolve_server,
-                        this.port,
-                        this.dns_resolve_type,
-                    );
+                    let dnsRes = await dnsResolve(this.hostname, this.dns_resolve_server, this.port, this.dns_resolve_type);
                     bean.ping = dayjs().valueOf() - startTime;
 
-                    if (
-                        this.dns_resolve_type === "A" ||
-                        this.dns_resolve_type === "AAAA" ||
-                        this.dns_resolve_type === "TXT" ||
-                        this.dns_resolve_type === "PTR"
-                    ) {
+                    if (this.dns_resolve_type === "A" || this.dns_resolve_type === "AAAA" || this.dns_resolve_type === "TXT" || this.dns_resolve_type === "PTR") {
                         dnsMessage += "Records: ";
                         dnsMessage += dnsRes.join(" | ");
                     } else if (this.dns_resolve_type === "CNAME") {
@@ -773,7 +625,7 @@ class Monitor extends BeanModel {
                     } else if (this.dns_resolve_type === "CAA") {
                         dnsMessage += dnsRes[0].issue;
                     } else if (this.dns_resolve_type === "MX") {
-                        dnsRes.forEach((record) => {
+                        dnsRes.forEach(record => {
                             dnsMessage += `Hostname: ${record.exchange} - Priority: ${record.priority} | `;
                         });
                         dnsMessage = dnsMessage.slice(0, -2);
@@ -783,49 +635,33 @@ class Monitor extends BeanModel {
                     } else if (this.dns_resolve_type === "SOA") {
                         dnsMessage += `NS-Name: ${dnsRes.nsname} | Hostmaster: ${dnsRes.hostmaster} | Serial: ${dnsRes.serial} | Refresh: ${dnsRes.refresh} | Retry: ${dnsRes.retry} | Expire: ${dnsRes.expire} | MinTTL: ${dnsRes.minttl}`;
                     } else if (this.dns_resolve_type === "SRV") {
-                        dnsRes.forEach((record) => {
+                        dnsRes.forEach(record => {
                             dnsMessage += `Name: ${record.name} | Port: ${record.port} | Priority: ${record.priority} | Weight: ${record.weight} | `;
                         });
                         dnsMessage = dnsMessage.slice(0, -2);
                     }
 
-                    if (
-                        this.dnsLastResult !== dnsMessage &&
-                        dnsMessage !== undefined
-                    ) {
-                        R.exec(
-                            "UPDATE `monitor` SET dns_last_result = ? WHERE id = ? ",
-                            [ dnsMessage, this.id ],
-                        );
+                    if (this.dnsLastResult !== dnsMessage && dnsMessage !== undefined) {
+                        R.exec("UPDATE `monitor` SET dns_last_result = ? WHERE id = ? ", [
+                            dnsMessage,
+                            this.id
+                        ]);
                     }
 
                     bean.msg = dnsMessage;
                     bean.status = UP;
-                } else if (this.type === "push") {
-                    // Type: Push
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] Checking monitor at ${dayjs().format("YYYY-MM-DD HH:mm:ss.SSS")}`,
-                    );
+                } else if (this.type === "push") {      // Type: Push
+                    log.debug("monitor", `[${this.name}] Checking monitor at ${dayjs().format("YYYY-MM-DD HH:mm:ss.SSS")}`);
                     const bufferTime = 1000; // 1s buffer to accommodate clock differences
 
                     if (previousBeat) {
-                        const msSinceLastBeat =
-                            dayjs.utc().valueOf() -
-                            dayjs.utc(previousBeat.time).valueOf();
+                        const msSinceLastBeat = dayjs.utc().valueOf() - dayjs.utc(previousBeat.time).valueOf();
 
-                        log.debug(
-                            "monitor",
-                            `[${this.name}] msSinceLastBeat = ${msSinceLastBeat}`,
-                        );
+                        log.debug("monitor", `[${this.name}] msSinceLastBeat = ${msSinceLastBeat}`);
 
                         // If the previous beat was down or pending we use the regular
                         // beatInterval/retryInterval in the setTimeout further below
-                        if (
-                            previousBeat.status !==
-                                (this.isUpsideDown() ? DOWN : UP) ||
-                            msSinceLastBeat > beatInterval * 1000 + bufferTime
-                        ) {
+                        if (previousBeat.status !== (this.isUpsideDown() ? DOWN : UP) || msSinceLastBeat > beatInterval * 1000 + bufferTime) {
                             throw new Error("No heartbeat in the time window");
                         } else {
                             let timeout = beatInterval * 1000 - msSinceLastBeat;
@@ -836,22 +672,16 @@ class Monitor extends BeanModel {
                             }
                             // No need to insert successful heartbeat for push type, so end here
                             retries = 0;
-                            log.debug(
-                                "monitor",
-                                `[${this.name}] timeout = ${timeout}`,
-                            );
-                            this.heartbeatInterval = setTimeout(
-                                safeBeat,
-                                timeout,
-                            );
+                            log.debug("monitor", `[${this.name}] timeout = ${timeout}`);
+                            this.heartbeatInterval = setTimeout(safeBeat, timeout);
                             return;
                         }
                     } else {
                         throw new Error("No heartbeat in the time window");
                     }
+
                 } else if (this.type === "steam") {
-                    const steamApiUrl =
-                        "https://api.steampowered.com/IGameServersService/GetServerList/v1/";
+                    const steamApiUrl = "https://api.steampowered.com/IGameServersService/GetServerList/v1/";
                     const steamAPIKey = await setting("steamAPIKey");
                     const filter = `addr\\${this.hostname}:${this.port}`;
 
@@ -862,45 +692,34 @@ class Monitor extends BeanModel {
                     let res = await axios.get(steamApiUrl, {
                         timeout: this.timeout * 1000,
                         headers: {
-                            Accept: "*/*",
+                            "Accept": "*/*",
                             "User-Agent": "Uptime-Kuma/" + version,
                         },
                         httpsAgent: CacheableDnsHttpAgent.getHttpsAgent({
-                            maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
+                            maxCachedSessions: 0,      // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
                             rejectUnauthorized: !this.getIgnoreTls(),
-                            secureOptions:
-                                crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
+                            secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
                         }),
                         httpAgent: CacheableDnsHttpAgent.getHttpAgent({
                             maxCachedSessions: 0,
                         }),
                         maxRedirects: this.maxredirects,
                         validateStatus: (status) => {
-                            return checkStatusCode(
-                                status,
-                                this.getAcceptedStatuscodes(),
-                            );
+                            return checkStatusCode(status, this.getAcceptedStatuscodes());
                         },
                         params: {
                             filter: filter,
                             key: steamAPIKey,
-                        },
+                        }
                     });
 
-                    if (
-                        res.data.response &&
-                        res.data.response.servers &&
-                        res.data.response.servers.length > 0
-                    ) {
+                    if (res.data.response && res.data.response.servers && res.data.response.servers.length > 0) {
                         bean.status = UP;
                         bean.msg = res.data.response.servers[0].name;
 
                         try {
-                            bean.ping = await ping(
-                                this.hostname,
-                                this.packetSize,
-                            );
-                        } catch (_) {}
+                            bean.ping = await ping(this.hostname, this.packetSize);
+                        } catch (_) { }
                     } else {
                         throw new Error("Server not found on Steam");
                     }
@@ -920,33 +739,26 @@ class Monitor extends BeanModel {
                         throw new Error(e.message);
                     }
                 } else if (this.type === "docker") {
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] Prepare Options for Axios`,
-                    );
+                    log.debug("monitor", `[${this.name}] Prepare Options for Axios`);
 
                     const options = {
                         url: `/containers/${this.docker_container}/json`,
                         timeout: this.interval * 1000 * 0.8,
                         headers: {
-                            Accept: "*/*",
+                            "Accept": "*/*",
                             "User-Agent": "Uptime-Kuma/" + version,
                         },
                         httpsAgent: CacheableDnsHttpAgent.getHttpsAgent({
-                            maxCachedSessions: 0, // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
+                            maxCachedSessions: 0,      // Use Custom agent to disable session reuse (https://github.com/nodejs/node/issues/3940)
                             rejectUnauthorized: !this.getIgnoreTls(),
-                            secureOptions:
-                                crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
+                            secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
                         }),
                         httpAgent: CacheableDnsHttpAgent.getHttpAgent({
                             maxCachedSessions: 0,
                         }),
                     };
 
-                    const dockerHost = await R.load(
-                        "docker_host",
-                        this.docker_host,
-                    );
+                    const dockerHost = await R.load("docker_host", this.docker_host);
 
                     if (!dockerHost) {
                         throw new Error("Failed to load docker host config");
@@ -955,59 +767,38 @@ class Monitor extends BeanModel {
                     if (dockerHost._dockerType === "socket") {
                         options.socketPath = dockerHost._dockerDaemon;
                     } else if (dockerHost._dockerType === "tcp") {
-                        options.baseURL = DockerHost.patchDockerURL(
-                            dockerHost._dockerDaemon,
+                        options.baseURL = DockerHost.patchDockerURL(dockerHost._dockerDaemon);
+                        options.httpsAgent = CacheableDnsHttpAgent.getHttpsAgent(
+                            DockerHost.getHttpsAgentOptions(dockerHost._dockerType, options.baseURL)
                         );
-                        options.httpsAgent =
-                            CacheableDnsHttpAgent.getHttpsAgent(
-                                DockerHost.getHttpsAgentOptions(
-                                    dockerHost._dockerType,
-                                    options.baseURL,
-                                ),
-                            );
                     }
 
                     log.debug("monitor", `[${this.name}] Axios Request`);
                     let res = await axios.request(options);
 
                     if (res.data.State.Running) {
-                        if (
-                            res.data.State.Health &&
-                            res.data.State.Health.Status !== "healthy"
-                        ) {
+                        if (res.data.State.Health && res.data.State.Health.Status !== "healthy") {
                             bean.status = PENDING;
                             bean.msg = res.data.State.Health.Status;
                         } else {
                             bean.status = UP;
-                            bean.msg = res.data.State.Health
-                                ? res.data.State.Health.Status
-                                : res.data.State.Status;
+                            bean.msg = res.data.State.Health ? res.data.State.Health.Status : res.data.State.Status;
                         }
                     } else {
-                        throw Error(
-                            "Container State is " + res.data.State.Status,
-                        );
+                        throw Error("Container State is " + res.data.State.Status);
                     }
                 } else if (this.type === "mqtt") {
-                    bean.msg = await mqttAsync(
-                        this.hostname,
-                        this.mqttTopic,
-                        this.mqttSuccessMessage,
-                        {
-                            port: this.port,
-                            username: this.mqttUsername,
-                            password: this.mqttPassword,
-                            interval: this.interval,
-                        },
-                    );
+                    bean.msg = await mqttAsync(this.hostname, this.mqttTopic, this.mqttSuccessMessage, {
+                        port: this.port,
+                        username: this.mqttUsername,
+                        password: this.mqttPassword,
+                        interval: this.interval,
+                    });
                     bean.status = UP;
                 } else if (this.type === "sqlserver") {
                     let startTime = dayjs().valueOf();
 
-                    await mssqlQuery(
-                        this.databaseConnectionString,
-                        this.databaseQuery || "SELECT 1",
-                    );
+                    await mssqlQuery(this.databaseConnectionString, this.databaseQuery || "SELECT 1");
 
                     bean.msg = "";
                     bean.status = UP;
@@ -1024,30 +815,21 @@ class Monitor extends BeanModel {
                     };
                     const response = await grpcQuery(options);
                     bean.ping = dayjs().valueOf() - startTime;
-                    log.debug(
-                        "monitor:",
-                        `gRPC response: ${JSON.stringify(response)}`,
-                    );
+                    log.debug("monitor:", `gRPC response: ${JSON.stringify(response)}`);
                     let responseData = response.data;
                     if (responseData.length > 50) {
-                        responseData =
-                            responseData.toString().substring(0, 47) + "...";
+                        responseData = responseData.toString().substring(0, 47) + "...";
                     }
                     if (response.code !== 1) {
                         bean.status = DOWN;
                         bean.msg = `Error in send gRPC ${response.code} ${response.errorMessage}`;
                     } else {
-                        let keywordFound = response.data
-                            .toString()
-                            .includes(this.keyword);
+                        let keywordFound = response.data.toString().includes(this.keyword);
                         if (keywordFound === !this.isInvertKeyword()) {
                             bean.status = UP;
                             bean.msg = `${responseData}, keyword [${this.keyword}] ${keywordFound ? "is" : "not"} found`;
                         } else {
-                            log.debug(
-                                "monitor:",
-                                `GRPC response [${response.data}] + ", but keyword [${this.keyword}] is ${keywordFound ? "present" : "not"} in [" + ${response.data} + "]"`,
-                            );
+                            log.debug("monitor:", `GRPC response [${response.data}] + ", but keyword [${this.keyword}] is ${keywordFound ? "present" : "not"} in [" + ${response.data} + "]"`);
                             bean.status = DOWN;
                             bean.msg = `, but keyword [${this.keyword}] is ${keywordFound ? "present" : "not"} in [" + ${responseData} + "]`;
                         }
@@ -1055,10 +837,7 @@ class Monitor extends BeanModel {
                 } else if (this.type === "postgres") {
                     let startTime = dayjs().valueOf();
 
-                    await postgresQuery(
-                        this.databaseConnectionString,
-                        this.databaseQuery || "SELECT 1",
-                    );
+                    await postgresQuery(this.databaseConnectionString, this.databaseQuery || "SELECT 1");
 
                     bean.msg = "";
                     bean.status = UP;
@@ -1070,11 +849,7 @@ class Monitor extends BeanModel {
                     // TODO: rename `radius_password` to `password` later for general use
                     let mysqlPassword = this.radiusPassword;
 
-                    bean.msg = await mysqlQuery(
-                        this.databaseConnectionString,
-                        this.databaseQuery || "SELECT 1",
-                        mysqlPassword,
-                    );
+                    bean.msg = await mysqlQuery(this.databaseConnectionString, this.databaseQuery || "SELECT 1", mysqlPassword);
                     bean.status = UP;
                     bean.ping = dayjs().valueOf() - startTime;
                 } else if (this.type === "mongodb") {
@@ -1085,6 +860,7 @@ class Monitor extends BeanModel {
                     bean.msg = "";
                     bean.status = UP;
                     bean.ping = dayjs().valueOf() - startTime;
+
                 } else if (this.type === "radius") {
                     let startTime = dayjs().valueOf();
 
@@ -1115,23 +891,18 @@ class Monitor extends BeanModel {
                 } else if (this.type === "redis") {
                     let startTime = dayjs().valueOf();
 
-                    bean.msg = await redisPingAsync(
-                        this.databaseConnectionString,
-                    );
+                    bean.msg = await redisPingAsync(this.databaseConnectionString);
                     bean.status = UP;
                     bean.ping = dayjs().valueOf() - startTime;
+
                 } else if (this.type in UptimeKumaServer.monitorTypeList) {
                     let startTime = dayjs().valueOf();
-                    const monitorType =
-                        UptimeKumaServer.monitorTypeList[this.type];
-                    await monitorType.check(
-                        this,
-                        bean,
-                        UptimeKumaServer.getInstance(),
-                    );
+                    const monitorType = UptimeKumaServer.monitorTypeList[this.type];
+                    await monitorType.check(this, bean, UptimeKumaServer.getInstance());
                     if (!bean.ping) {
                         bean.ping = dayjs().valueOf() - startTime;
                     }
+
                 } else if (this.type === "kafka-producer") {
                     let startTime = dayjs().valueOf();
 
@@ -1140,8 +911,7 @@ class Monitor extends BeanModel {
                         this.kafkaProducerTopic,
                         this.kafkaProducerMessage,
                         {
-                            allowAutoTopicCreation:
-                                this.kafkaProducerAllowAutoTopicCreation,
+                            allowAutoTopicCreation: this.kafkaProducerAllowAutoTopicCreation,
                             ssl: this.kafkaProducerSsl,
                             clientId: `Uptime-Kuma/${version}`,
                             interval: this.interval,
@@ -1150,6 +920,7 @@ class Monitor extends BeanModel {
                     );
                     bean.status = UP;
                     bean.ping = dayjs().valueOf() - startTime;
+
                 } else {
                     throw new Error("Unknown Monitor Type");
                 }
@@ -1163,7 +934,9 @@ class Monitor extends BeanModel {
                 }
 
                 retries = 0;
+
             } catch (error) {
+
                 if (error?.name === "CanceledError") {
                     bean.msg = `timeout by AbortSignal (${this.timeout}s)`;
                 } else {
@@ -1174,38 +947,26 @@ class Monitor extends BeanModel {
                 // Just reset the retries
                 if (this.isUpsideDown() && bean.status === UP) {
                     retries = 0;
-                } else if (this.maxretries > 0 && retries < this.maxretries) {
+
+                } else if ((this.maxretries > 0) && (retries < this.maxretries)) {
                     retries++;
                     bean.status = PENDING;
                 }
             }
 
             log.debug("monitor", `[${this.name}] Check isImportant`);
-            let isImportant = Monitor.isImportantBeat(
-                isFirstBeat,
-                previousBeat?.status,
-                bean.status,
-            );
+            let isImportant = Monitor.isImportantBeat(isFirstBeat, previousBeat?.status, bean.status);
 
             // Mark as important if status changed, ignore pending pings,
             // Don't notify if disrupted changes to up
             if (isImportant) {
                 bean.important = true;
 
-                if (
-                    Monitor.isImportantForNotification(
-                        isFirstBeat,
-                        previousBeat?.status,
-                        bean.status,
-                    )
-                ) {
+                if (Monitor.isImportantForNotification(isFirstBeat, previousBeat?.status, bean.status)) {
                     log.debug("monitor", `[${this.name}] sendNotification`);
                     await Monitor.sendNotification(isFirstBeat, this, bean);
                 } else {
-                    log.debug(
-                        "monitor",
-                        `[${this.name}] will not sendNotification because it is (or was) under maintenance`,
-                    );
+                    log.debug("monitor", `[${this.name}] will not sendNotification because it is (or was) under maintenance`);
                 }
 
                 // Reset down count
@@ -1215,9 +976,8 @@ class Monitor extends BeanModel {
                 log.debug("monitor", `[${this.name}] apicache clear`);
                 apicache.clear();
 
-                UptimeKumaServer.getInstance().sendMaintenanceListByUserID(
-                    this.user_id,
-                );
+                UptimeKumaServer.getInstance().sendMaintenanceListByUserID(this.user_id);
+
             } else {
                 bean.important = false;
 
@@ -1225,10 +985,7 @@ class Monitor extends BeanModel {
                     ++bean.downCount;
                     if (bean.downCount >= this.resendInterval) {
                         // Send notification again, because we are still DOWN
-                        log.debug(
-                            "monitor",
-                            `[${this.name}] sendNotification again: Down Count: ${bean.downCount} | Resend Interval: ${this.resendInterval}`,
-                        );
+                        log.debug("monitor", `[${this.name}] sendNotification again: Down Count: ${bean.downCount} | Resend Interval: ${this.resendInterval}`);
                         await Monitor.sendNotification(isFirstBeat, this, bean);
 
                         // Reset down count
@@ -1238,28 +995,16 @@ class Monitor extends BeanModel {
             }
 
             if (bean.status === UP) {
-                log.debug(
-                    "monitor",
-                    `Monitor #${this.id} '${this.name}': Successful Response: ${bean.ping} ms | Interval: ${beatInterval} seconds | Type: ${this.type}`,
-                );
+                log.debug("monitor", `Monitor #${this.id} '${this.name}': Successful Response: ${bean.ping} ms | Interval: ${beatInterval} seconds | Type: ${this.type}`);
             } else if (bean.status === PENDING) {
                 if (this.retryInterval > 0) {
                     beatInterval = this.retryInterval;
                 }
-                log.warn(
-                    "monitor",
-                    `Monitor #${this.id} '${this.name}': Pending: ${bean.msg} | Max retries: ${this.maxretries} | Retry: ${retries} | Retry Interval: ${beatInterval} seconds | Type: ${this.type}`,
-                );
+                log.warn("monitor", `Monitor #${this.id} '${this.name}': Pending: ${bean.msg} | Max retries: ${this.maxretries} | Retry: ${retries} | Retry Interval: ${beatInterval} seconds | Type: ${this.type}`);
             } else if (bean.status === MAINTENANCE) {
-                log.warn(
-                    "monitor",
-                    `Monitor #${this.id} '${this.name}': Under Maintenance | Type: ${this.type}`,
-                );
+                log.warn("monitor", `Monitor #${this.id} '${this.name}': Under Maintenance | Type: ${this.type}`);
             } else {
-                log.warn(
-                    "monitor",
-                    `Monitor #${this.id} '${this.name}': Failing: ${bean.msg} | Interval: ${beatInterval} seconds | Type: ${this.type} | Down Count: ${bean.downCount} | Resend Interval: ${this.resendInterval}`,
-                );
+                log.warn("monitor", `Monitor #${this.id} '${this.name}': Failing: ${bean.msg} | Interval: ${beatInterval} seconds | Type: ${this.type} | Down Count: ${bean.downCount} | Resend Interval: ${this.resendInterval}`);
             }
 
             log.debug("monitor", `[${this.name}] Send to socket`);
@@ -1275,21 +1020,13 @@ class Monitor extends BeanModel {
 
             previousBeat = bean;
 
-            if (!this.isStop) {
-                log.debug(
-                    "monitor",
-                    `[${this.name}] SetTimeout for next check.`,
-                );
-                this.heartbeatInterval = setTimeout(
-                    safeBeat,
-                    beatInterval * 1000,
-                );
+            if (! this.isStop) {
+                log.debug("monitor", `[${this.name}] SetTimeout for next check.`);
+                this.heartbeatInterval = setTimeout(safeBeat, beatInterval * 1000);
             } else {
-                log.info(
-                    "monitor",
-                    `[${this.name}] isStop = true, no next check.`,
-                );
+                log.info("monitor", `[${this.name}] isStop = true, no next check.`);
             }
+
         };
 
         /** Get a heartbeat and handle errors */
@@ -1299,17 +1036,11 @@ class Monitor extends BeanModel {
             } catch (e) {
                 console.trace(e);
                 UptimeKumaServer.errorLog(e, false);
-                log.error(
-                    "monitor",
-                    "Please report to https://github.com/louislam/uptime-kuma/issues",
-                );
+                log.error("monitor", "Please report to https://github.com/louislam/uptime-kuma/issues");
 
-                if (!this.isStop) {
+                if (! this.isStop) {
                     log.info("monitor", "Try to restart the monitor");
-                    this.heartbeatInterval = setTimeout(
-                        safeBeat,
-                        this.interval * 1000,
-                    );
+                    this.heartbeatInterval = setTimeout(safeBeat, this.interval * 1000);
                 }
             }
         };
@@ -1341,9 +1072,7 @@ class Monitor extends BeanModel {
                     username: this.basic_auth_user,
                     password: this.basic_auth_pass,
                     domain: this.authDomain,
-                    workstation: this.authWorkstation
-                        ? this.authWorkstation
-                        : undefined,
+                    workstation: this.authWorkstation ? this.authWorkstation : undefined
                 });
             } else {
                 res = await axios.request(options);
@@ -1353,21 +1082,13 @@ class Monitor extends BeanModel {
         } catch (e) {
             // Fix #2253
             // Read more: https://stackoverflow.com/questions/1759956/curl-error-18-transfer-closed-with-outstanding-read-data-remaining
-            if (
-                !finalCall &&
-                typeof e.message === "string" &&
-                e.message.includes("maxContentLength size of -1 exceeded")
-            ) {
+            if (!finalCall && typeof e.message === "string" && e.message.includes("maxContentLength size of -1 exceeded")) {
                 log.debug("monitor", "makeAxiosRequest with gzip");
                 options.headers["Accept-Encoding"] = "gzip, deflate";
                 return this.makeAxiosRequest(options, true);
             } else {
-                if (
-                    typeof e.message === "string" &&
-                    e.message.includes("maxContentLength size of -1 exceeded")
-                ) {
-                    e.message =
-                        "response timeout: incomplete response within a interval";
+                if (typeof e.message === "string" && e.message.includes("maxContentLength size of -1 exceeded")) {
+                    e.message = "response timeout: incomplete response within a interval";
                 }
                 throw e;
             }
@@ -1423,51 +1144,37 @@ class Monitor extends BeanModel {
      * @returns {Promise<Object>}
      */
     async updateTlsInfo(checkCertificateResult) {
-        let tlsInfoBean = await R.findOne(
-            "monitor_tls_info",
-            "monitor_id = ?",
-            [ this.id ],
-        );
+        let tlsInfoBean = await R.findOne("monitor_tls_info", "monitor_id = ?", [
+            this.id,
+        ]);
 
         if (tlsInfoBean == null) {
             tlsInfoBean = R.dispense("monitor_tls_info");
             tlsInfoBean.monitor_id = this.id;
         } else {
+
             // Clear sent history if the cert changed.
             try {
                 let oldCertInfo = JSON.parse(tlsInfoBean.info_json);
 
-                let isValidObjects =
-                    oldCertInfo &&
-                    oldCertInfo.certInfo &&
-                    checkCertificateResult &&
-                    checkCertificateResult.certInfo;
+                let isValidObjects = oldCertInfo && oldCertInfo.certInfo && checkCertificateResult && checkCertificateResult.certInfo;
 
                 if (isValidObjects) {
-                    if (
-                        oldCertInfo.certInfo.fingerprint256 !==
-                        checkCertificateResult.certInfo.fingerprint256
-                    ) {
+                    if (oldCertInfo.certInfo.fingerprint256 !== checkCertificateResult.certInfo.fingerprint256) {
                         log.debug("monitor", "Resetting sent_history");
-                        await R.exec(
-                            "DELETE FROM notification_sent_history WHERE type = 'certificate' AND monitor_id = ?",
-                            [ this.id ],
-                        );
+                        await R.exec("DELETE FROM notification_sent_history WHERE type = 'certificate' AND monitor_id = ?", [
+                            this.id
+                        ]);
                     } else {
                         log.debug("monitor", "No need to reset sent_history");
-                        log.debug(
-                            "monitor",
-                            oldCertInfo.certInfo.fingerprint256,
-                        );
-                        log.debug(
-                            "monitor",
-                            checkCertificateResult.certInfo.fingerprint256,
-                        );
+                        log.debug("monitor", oldCertInfo.certInfo.fingerprint256);
+                        log.debug("monitor", checkCertificateResult.certInfo.fingerprint256);
                     }
                 } else {
                     log.debug("monitor", "Not valid object");
                 }
-            } catch (e) {}
+            } catch (e) { }
+
         }
 
         tlsInfoBean.info_json = JSON.stringify(checkCertificateResult);
@@ -1491,10 +1198,7 @@ class Monitor extends BeanModel {
             await Monitor.sendUptime(24 * 30, io, monitorID, userID);
             await Monitor.sendCertInfo(io, monitorID, userID);
         } else {
-            log.debug(
-                "monitor",
-                "No clients in the room, no need to send stats",
-            );
+            log.debug("monitor", "No clients in the room, no need to send stats");
         }
     }
 
@@ -1505,17 +1209,15 @@ class Monitor extends BeanModel {
     static async sendAvgPing(duration, io, monitorID, userID) {
         const timeLogger = new TimeLogger();
 
-        let avgPing = parseInt(
-            await R.getCell(
-                `
+        let avgPing = parseInt(await R.getCell(`
             SELECT AVG(ping)
             FROM heartbeat
             WHERE time > DATETIME('now', ? || ' hours')
             AND ping IS NOT NULL
-            AND monitor_id = ? `,
-                [ -duration, monitorID ],
-            ),
-        );
+            AND monitor_id = ? `, [
+            -duration,
+            monitorID,
+        ]));
 
         timeLogger.print(`[Monitor: ${monitorID}] avgPing`);
 
@@ -1545,6 +1247,7 @@ class Monitor extends BeanModel {
      * @param {number} monitorID ID of monitor to calculate
      */
     static async calcUptime(duration, monitorID, forceNoCache = false) {
+
         if (!forceNoCache) {
             let cachedUptime = UptimeCacheList.getUptime(monitorID, duration);
             if (cachedUptime != null) {
@@ -1558,8 +1261,7 @@ class Monitor extends BeanModel {
 
         // Handle if heartbeat duration longer than the target duration
         // e.g. If the last beat's duration is bigger that the 24hrs window, it will use the duration between the (beat time - window margin) (THEN case in SQL)
-        let result = await R.getRow(
-            `
+        let result = await R.getRow(`
             SELECT
                -- SUM all duration, also trim off the beat out of time window
                 SUM(
@@ -1585,9 +1287,10 @@ class Monitor extends BeanModel {
             FROM heartbeat
             WHERE time > ?
             AND monitor_id = ?
-        `,
-            [ startTime, startTime, startTime, startTime, startTime, monitorID ],
-        );
+        `, [
+            startTime, startTime, startTime, startTime, startTime,
+            monitorID,
+        ]);
 
         timeLogger.print(`[Monitor: ${monitorID}][${duration}] sendUptime`);
 
@@ -1600,14 +1303,10 @@ class Monitor extends BeanModel {
             if (uptime < 0) {
                 uptime = 0;
             }
+
         } else {
             // Handle new monitor with only one beat, because the beat's duration = 0
-            let status = parseInt(
-                await R.getCell(
-                    "SELECT `status` FROM heartbeat WHERE monitor_id = ?",
-                    [ monitorID ],
-                ),
-            );
+            let status = parseInt(await R.getCell("SELECT `status` FROM heartbeat WHERE monitor_id = ?", [ monitorID ]));
 
             if (status === UP) {
                 uptime = 1;
@@ -1655,18 +1354,14 @@ class Monitor extends BeanModel {
         // * MAINTENANCE -> DOWN = important
         // * DOWN -> MAINTENANCE = important
         // * UP -> MAINTENANCE = important
-        return (
-            isFirstBeat ||
-            (previousBeatStatus === DOWN &&
-                currentBeatStatus === MAINTENANCE) ||
+        return isFirstBeat ||
+            (previousBeatStatus === DOWN && currentBeatStatus === MAINTENANCE) ||
             (previousBeatStatus === UP && currentBeatStatus === MAINTENANCE) ||
-            (previousBeatStatus === MAINTENANCE &&
-                currentBeatStatus === DOWN) ||
+            (previousBeatStatus === MAINTENANCE && currentBeatStatus === DOWN) ||
             (previousBeatStatus === MAINTENANCE && currentBeatStatus === UP) ||
             (previousBeatStatus === UP && currentBeatStatus === DOWN) ||
             (previousBeatStatus === DOWN && currentBeatStatus === UP) ||
-            (previousBeatStatus === PENDING && currentBeatStatus === DOWN)
-        );
+            (previousBeatStatus === PENDING && currentBeatStatus === DOWN);
     }
 
     /**
@@ -1676,11 +1371,7 @@ class Monitor extends BeanModel {
      * @param {const} currentBeatStatus Status of the current beat
      * @returns {boolean} True if is an important beat else false
      */
-    static isImportantForNotification(
-        isFirstBeat,
-        previousBeatStatus,
-        currentBeatStatus,
-    ) {
+    static isImportantForNotification(isFirstBeat, previousBeatStatus, currentBeatStatus) {
         // * ? -> ANY STATUS = important [isFirstBeat]
         // UP -> PENDING = not important
         // * UP -> DOWN = important
@@ -1696,14 +1387,11 @@ class Monitor extends BeanModel {
         // * MAINTENANCE -> DOWN = important
         // DOWN -> MAINTENANCE = not important
         // UP -> MAINTENANCE = not important
-        return (
-            isFirstBeat ||
-            (previousBeatStatus === MAINTENANCE &&
-                currentBeatStatus === DOWN) ||
+        return isFirstBeat ||
+            (previousBeatStatus === MAINTENANCE && currentBeatStatus === DOWN) ||
             (previousBeatStatus === UP && currentBeatStatus === DOWN) ||
             (previousBeatStatus === DOWN && currentBeatStatus === UP) ||
-            (previousBeatStatus === PENDING && currentBeatStatus === DOWN)
-        );
+            (previousBeatStatus === PENDING && currentBeatStatus === DOWN);
     }
 
     /**
@@ -1735,26 +1423,13 @@ class Monitor extends BeanModel {
                     }
 
                     // Also provide the time in server timezone
-                    heartbeatJSON["timezone"] =
-                        await UptimeKumaServer.getInstance().getTimezone();
-                    heartbeatJSON["timezoneOffset"] =
-                        UptimeKumaServer.getInstance().getTimezoneOffset();
-                    heartbeatJSON["localDateTime"] = dayjs
-                        .utc(heartbeatJSON["time"])
-                        .tz(heartbeatJSON["timezone"])
-                        .format(SQL_DATETIME_FORMAT);
+                    heartbeatJSON["timezone"] = await UptimeKumaServer.getInstance().getTimezone();
+                    heartbeatJSON["timezoneOffset"] = UptimeKumaServer.getInstance().getTimezoneOffset();
+                    heartbeatJSON["localDateTime"] = dayjs.utc(heartbeatJSON["time"]).tz(heartbeatJSON["timezone"]).format(SQL_DATETIME_FORMAT);
 
-                    await Notification.send(
-                        JSON.parse(notification.config),
-                        msg,
-                        await monitor.toJSON(false),
-                        heartbeatJSON,
-                    );
+                    await Notification.send(JSON.parse(notification.config), msg, await monitor.toJSON(false), heartbeatJSON);
                 } catch (e) {
-                    log.error(
-                        "monitor",
-                        "Cannot send notification to " + notification.name,
-                    );
+                    log.error("monitor", "Cannot send notification to " + notification.name);
                     log.error("monitor", e);
                 }
             }
@@ -1767,10 +1442,9 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>[]>}
      */
     static async getNotificationList(monitor) {
-        let notificationList = await R.getAll(
-            "SELECT notification.* FROM notification, monitor_notification WHERE monitor_id = ? AND monitor_notification.notification_id = notification.id ",
-            [ monitor.id ],
-        );
+        let notificationList = await R.getAll("SELECT notification.* FROM notification, monitor_notification WHERE monitor_id = ? AND monitor_notification.notification_id = notification.id ", [
+            monitor.id,
+        ]);
         return notificationList;
     }
 
@@ -1779,19 +1453,12 @@ class Monitor extends BeanModel {
      * @param {Object} tlsInfoObject Information about certificate
      */
     async checkCertExpiryNotifications(tlsInfoObject) {
-        if (
-            tlsInfoObject &&
-            tlsInfoObject.certInfo &&
-            tlsInfoObject.certInfo.daysRemaining
-        ) {
+        if (tlsInfoObject && tlsInfoObject.certInfo && tlsInfoObject.certInfo.daysRemaining) {
             const notificationList = await Monitor.getNotificationList(this);
 
-            if (!notificationList.length > 0) {
+            if (! notificationList.length > 0) {
                 // fail fast. If no notification is set, all the following checks can be skipped.
-                log.debug(
-                    "monitor",
-                    "No notification, no need to send cert notification",
-                );
+                log.debug("monitor", "No notification, no need to send cert notification");
                 return;
             }
 
@@ -1808,28 +1475,13 @@ class Monitor extends BeanModel {
                     while (certInfo) {
                         let subjectCN = certInfo.subject["CN"];
                         if (rootCertificates.has(certInfo.fingerprint256)) {
-                            log.debug(
-                                "monitor",
-                                `Known root cert: ${certInfo.certType} certificate "${subjectCN}" (${certInfo.daysRemaining} days valid) on ${targetDays} deadline.`,
-                            );
+                            log.debug("monitor", `Known root cert: ${certInfo.certType} certificate "${subjectCN}" (${certInfo.daysRemaining} days valid) on ${targetDays} deadline.`);
                             break;
                         } else if (certInfo.daysRemaining > targetDays) {
-                            log.debug(
-                                "monitor",
-                                `No need to send cert notification for ${certInfo.certType} certificate "${subjectCN}" (${certInfo.daysRemaining} days valid) on ${targetDays} deadline.`,
-                            );
+                            log.debug("monitor", `No need to send cert notification for ${certInfo.certType} certificate "${subjectCN}" (${certInfo.daysRemaining} days valid) on ${targetDays} deadline.`);
                         } else {
-                            log.debug(
-                                "monitor",
-                                `call sendCertNotificationByTargetDays for ${targetDays} deadline on certificate ${subjectCN}.`,
-                            );
-                            await this.sendCertNotificationByTargetDays(
-                                subjectCN,
-                                certInfo.certType,
-                                certInfo.daysRemaining,
-                                targetDays,
-                                notificationList,
-                            );
+                            log.debug("monitor", `call sendCertNotificationByTargetDays for ${targetDays} deadline on certificate ${subjectCN}.`);
+                            await this.sendCertNotificationByTargetDays(subjectCN, certInfo.certType, certInfo.daysRemaining, targetDays, notificationList);
                         }
                         certInfo = certInfo.issuerCertificate;
                     }
@@ -1848,17 +1500,13 @@ class Monitor extends BeanModel {
      * @param {LooseObject<any>[]} notificationList List of notification providers
      * @returns {Promise<void>}
      */
-    async sendCertNotificationByTargetDays(
-        certCN,
-        certType,
-        daysRemaining,
-        targetDays,
-        notificationList,
-    ) {
-        let row = await R.getRow(
-            "SELECT * FROM notification_sent_history WHERE type = ? AND monitor_id = ? AND days <= ?",
-            [ "certificate", this.id, targetDays ],
-        );
+    async sendCertNotificationByTargetDays(certCN, certType, daysRemaining, targetDays, notificationList) {
+
+        let row = await R.getRow("SELECT * FROM notification_sent_history WHERE type = ? AND monitor_id = ? AND days <= ?", [
+            "certificate",
+            this.id,
+            targetDays,
+        ]);
 
         // Sent already, no need to send again
         if (row) {
@@ -1872,25 +1520,20 @@ class Monitor extends BeanModel {
         for (let notification of notificationList) {
             try {
                 log.debug("monitor", "Sending to " + notification.name);
-                await Notification.send(
-                    JSON.parse(notification.config),
-                    `[${this.name}][${this.url}] ${certType} certificate ${certCN} will be expired in ${daysRemaining} days`,
-                );
+                await Notification.send(JSON.parse(notification.config), `[${this.name}][${this.url}] ${certType} certificate ${certCN} will be expired in ${daysRemaining} days`);
                 sent = true;
             } catch (e) {
-                log.error(
-                    "monitor",
-                    "Cannot send cert notification to " + notification.name,
-                );
+                log.error("monitor", "Cannot send cert notification to " + notification.name);
                 log.error("monitor", e);
             }
         }
 
         if (sent) {
-            await R.exec(
-                "INSERT INTO notification_sent_history (type, monitor_id, days) VALUES(?, ?, ?)",
-                [ "certificate", this.id, targetDays ],
-            );
+            await R.exec("INSERT INTO notification_sent_history (type, monitor_id, days) VALUES(?, ?, ?)", [
+                "certificate",
+                this.id,
+                targetDays,
+            ]);
         }
     }
 
@@ -1900,13 +1543,12 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>>}
      */
     static async getPreviousHeartbeat(monitorID) {
-        return await R.getRow(
-            `
+        return await R.getRow(`
             SELECT ping, status, time FROM heartbeat
             WHERE id = (select MAX(id) from heartbeat where monitor_id = ?)
-        `,
-            [ monitorID ],
-        );
+        `, [
+            monitorID
+        ]);
     }
 
     /**
@@ -1915,20 +1557,14 @@ class Monitor extends BeanModel {
      * @returns {Promise<boolean>}
      */
     static async isUnderMaintenance(monitorID) {
-        const maintenanceIDList = await R.getCol(
-            `
+        const maintenanceIDList = await R.getCol(`
             SELECT maintenance_id FROM monitor_maintenance
             WHERE monitor_id = ?
-        `,
-            [ monitorID ],
-        );
+        `, [ monitorID ]);
 
         for (const maintenanceID of maintenanceIDList) {
-            const maintenance =
-                await UptimeKumaServer.getInstance().getMaintenance(
-                    maintenanceID,
-                );
-            if (maintenance && (await maintenance.isUnderMaintenance())) {
+            const maintenance = await UptimeKumaServer.getInstance().getMaintenance(maintenanceID);
+            if (maintenance && await maintenance.isUnderMaintenance()) {
                 return true;
             }
         }
@@ -1947,14 +1583,33 @@ class Monitor extends BeanModel {
             this.interval = 30;
         }
         if (this.interval > MAX_INTERVAL_SECOND) {
-            throw new Error(
-                `Interval cannot be more than ${MAX_INTERVAL_SECOND} seconds`,
-            );
+            throw new Error(`Interval cannot be more than ${MAX_INTERVAL_SECOND} seconds`);
         }
         if (this.interval < MIN_INTERVAL_SECOND) {
-            throw new Error(
-                `Interval cannot be less than ${MIN_INTERVAL_SECOND} seconds`,
-            );
+            throw new Error(`Interval cannot be less than ${MIN_INTERVAL_SECOND} seconds`);
+        }
+
+        // Optional NTP limits: an empty value disables the check
+        for (const field of [ "ntpExpectedStratum", "ntpMaxStratum", "ntpMaxOffset" ]) {
+            if (this[field] === "" || this[field] === undefined) {
+                this[field] = null;
+            }
+        }
+        for (const field of [ "ntpExpectedStratum", "ntpMaxStratum" ]) {
+            if (this[field] !== null) {
+                const stratum = Number(this[field]);
+                if (!Number.isInteger(stratum) || stratum < 1 || stratum > 15) {
+                    throw new Error("Stratum must be an integer between 1 and 15");
+                }
+                this[field] = stratum;
+            }
+        }
+        if (this.ntpMaxOffset !== null) {
+            const offset = Number(this.ntpMaxOffset);
+            if (!Number.isFinite(offset) || offset <= 0) {
+                throw new Error("Maximum offset must be a positive number of milliseconds");
+            }
+            this.ntpMaxOffset = offset;
         }
     }
 
@@ -1964,15 +1619,14 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>>}
      */
     static async getParent(monitorID) {
-        return await R.getRow(
-            `
+        return await R.getRow(`
             SELECT parent.* FROM monitor parent
     		LEFT JOIN monitor child
     			ON child.parent = parent.id
             WHERE child.id = ?
-        `,
-            [ monitorID ],
-        );
+        `, [
+            monitorID,
+        ]);
     }
 
     /**
@@ -1981,13 +1635,12 @@ class Monitor extends BeanModel {
      * @returns {Promise<LooseObject<any>>}
      */
     static async getChildren(monitorID) {
-        return await R.getAll(
-            `
+        return await R.getAll(`
             SELECT * FROM monitor
             WHERE parent = ?
-        `,
-            [ monitorID ],
-        );
+        `, [
+            monitorID,
+        ]);
     }
 
     /**
@@ -2012,7 +1665,7 @@ class Monitor extends BeanModel {
 
     /**
      * Gets recursive all child ids
-     * @param {number} monitorID ID of the monitor to get
+	 * @param {number} monitorID ID of the monitor to get
      * @returns {Promise<Array>}
      */
     static async getAllChildrenIDs(monitorID) {
@@ -2026,9 +1679,7 @@ class Monitor extends BeanModel {
 
         for (const child of childs) {
             childrenIDs.push(child.id);
-            childrenIDs = childrenIDs.concat(
-                await Monitor.getAllChildrenIDs(child.id),
-            );
+            childrenIDs = childrenIDs.concat(await Monitor.getAllChildrenIDs(child.id));
         }
 
         return childrenIDs;
@@ -2040,17 +1691,16 @@ class Monitor extends BeanModel {
      * @returns {Promise<void>}
      */
     static async unlinkAllChildren(groupID) {
-        return await R.exec(
-            "UPDATE `monitor` SET parent = ? WHERE parent = ? ",
-            [ null, groupID ],
-        );
+        return await R.exec("UPDATE `monitor` SET parent = ? WHERE parent = ? ", [
+            null, groupID
+        ]);
     }
 
     /**
-     * Checks recursive if parent (ancestors) are active
-     * @param {number} monitorID ID of the monitor to get
-     * @returns {Promise<Boolean>}
-     */
+	 * Checks recursive if parent (ancestors) are active
+	 * @param {number} monitorID ID of the monitor to get
+	 * @returns {Promise<Boolean>}
+	 */
     static async isParentActive(monitorID) {
         const parent = await Monitor.getParent(monitorID);
 
@@ -2072,10 +1722,7 @@ class Monitor extends BeanModel {
         this.prometheus?.update(null, tlsInfo);
 
         if (!this.getIgnoreTls() && this.isEnabledExpiryNotification()) {
-            log.debug(
-                "monitor",
-                `[${this.name}] call checkCertExpiryNotifications`,
-            );
+            log.debug("monitor", `[${this.name}] call checkCertExpiryNotifications`);
             await this.checkCertExpiryNotifications(tlsInfo);
         }
     }

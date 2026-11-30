@@ -810,8 +810,8 @@
     "noGroupMonitorMsg": "Not Available. Create a Group Monitor First.",
     "Close": "Close",
     "Request Body": "Request Body",
-    "wayToGetFlashDutyKey": "You can go to Channel -> (Select a Channel) -> Integrations -> Add a new integration' page, add a 'Custom Event' to get a push address, copy the Integration Key in the address. For more information, please visit",
-    "FlashDuty Severity": "Severity",
+    "wayToGetFlashDutyKey":"You can go to Channel -> (Select a Channel) -> Integrations -> Add a new integration' page, add a 'Custom Event' to get a push address, copy the Integration Key in the address. For more information, please visit",
+    "FlashDuty Severity":"Severity",
     "nostrRelays": "Nostr relays",
     "nostrRelaysHelp": "One relay URL per line",
     "nostrSender": "Sender Private Key (nsec)",
@@ -822,9 +822,12 @@
     "gamedigGuessPort": "Gamedig: Guess Port",
     "gamedigGuessPortDescription": "The port used by Valve Server Query Protocol may be different from the client port. Try this if the monitor cannot connect to your server.",
     "apiKeysDisabledMsg": "API keys are disabled because authentication is disabled.",
-    "ntp": "NTP",
     "ntpResponse": "Response Time",
     "ntpAvgResponse": "Avg. Response Time",
     "Expected Stratum": "Expected Stratum",
-    "Current Stratum": "Current Stratum"
+    "ntpExpectedStratumDescription": "Down if the server stratum is not exactly this value. Leave empty to disable.",
+    "Maximum Stratum": "Maximum Stratum",
+    "ntpMaxStratumDescription": "Down if the server stratum is higher than this value. Leave empty to disable.",
+    "Maximum Offset (ms)": "Maximum Offset (ms)",
+    "ntpMaxOffsetDescription": "Down if the absolute clock offset to this server exceeds this value. Leave empty to disable."
 }
