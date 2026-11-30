@@ -923,7 +923,8 @@
                                         v-model.number="monitor.ntpTimeOffsetThreshold"
                                         type="number"
                                         class="form-control"
-                                        min="1"
+                                        min="0.001"
+                                        step="any"
                                         placeholder="1000"
                                     />
                                     <div class="form-text">
