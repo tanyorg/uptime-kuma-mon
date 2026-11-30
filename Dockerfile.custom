@@ -1,0 +1,17 @@
+# Use the official Uptime Kuma image as the base
+FROM louislam/uptime-kuma:2.5.12
+
+# Set the working directory
+WORKDIR /app
+
+# 1. Copy the server-side source code and knex migrations
+#    (the tree is 2.5.12 plus the NTP monitor changes; no extra npm dependencies)
+COPY server/ ./server/
+COPY db/ ./db/
+
+# 2. Copy the frontend assets built on the host machine
+COPY dist/ ./dist/
+
+EXPOSE 3001
+
+# Entrypoint (dumb-init), CMD and healthcheck are inherited from the base image
