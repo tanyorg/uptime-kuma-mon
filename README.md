@@ -11,17 +11,20 @@ Uptime Kuma 2.x ships an **NTP (Network Time Protocol)** monitor. This fork, bas
 - **NTP Server Health**: Monitor the responsiveness and synchronization status of your NTP servers.
 - **Validated replies**: Requests carry a random nonce; replies are matched by origin timestamp and checked for mode, version, Kiss-o'-Death, leap indicator 3 and stratum 16 (RFC 5905).
 - **Sub-millisecond precision**: Offset, delay and round-trip time are measured with microsecond resolution, and time offset thresholds accept fractional milliseconds (e.g. 0.5 ms).
+- **Fewer false alarms**: Each check sends 3 requests 2 seconds apart and uses the reply with the lowest round-trip delay; the offset is shown with its error bound (±delay/2).
 - **Planned**: offset graph.
 
 ### Thresholds
 
 A monitor goes DOWN when a value **reaches or exceeds** its threshold (Uptime Kuma 2.x semantics):
 
-| Setting                        | DOWN when                    | Example                         |
-| ------------------------------ | ---------------------------- | ------------------------------- |
-| Stratum threshold              | stratum >= threshold         | Set 3 to accept stratum 1 and 2 |
-| Time offset threshold (ms)     | \|offset\| >= threshold      | 0.5 for a LAN stratum 1 server  |
-| Root dispersion threshold (ms) | root dispersion >= threshold | Default 500                     |
+| Setting                        | DOWN when                         | Example                         |
+| ------------------------------ | --------------------------------- | ------------------------------- |
+| Stratum threshold              | stratum >= threshold              | Set 3 to accept stratum 1 and 2 |
+| Time offset threshold (ms)     | \|offset\| - delay/2 >= threshold | 0.5 for a LAN stratum 1 server  |
+| Root dispersion threshold (ms) | root dispersion >= threshold      | Default 500                     |
+
+The true offset lies within offset ± delay/2, because path asymmetry cannot be measured from the client side (RFC 5905). The offset check therefore only fails when the offset exceeds the threshold even at the edge of that error bound: on a LAN (delay below 1 ms) this barely changes the threshold, while over the Internet (delay of tens of ms) small deviations are not reported. The monitor is meant to confirm that a server keeps a reasonable accuracy; judging the time sources is left to the synchronizing NTP client (chrony, ntpd).
 
 Regardless of the thresholds, a server that is unsynchronized (stratum 16 or leap indicator 3) or answers with a Kiss-o'-Death packet is DOWN.
 
