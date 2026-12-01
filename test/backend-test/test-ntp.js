@@ -55,6 +55,8 @@ const NORMAL = { t2: T1 + 15, t3: T1 + 16 };
 
 describe("NTPMonitorType", () => {
     const ntp = new NTPMonitorType();
+    // No pause between the requests of one check in tests
+    ntp.sampleSpacingMs = 0;
 
     test("createNTPPacket() returns an NTPv4 client request carrying the nonce", () => {
         const packet = ntp.createNTPPacket(NONCE);
@@ -136,7 +138,8 @@ describe("NTPMonitorType", () => {
     /**
      * Run check() with a stubbed queryNTP()
      * @param {object} thresholds Monitor threshold columns
-     * @param {object} result Fields to override in the stubbed NTP result
+     * @param {object|Array<object|Error>} result Fields to override in the stubbed NTP result,
+     *   or one entry per request (an Error entry makes that request fail)
      * @returns {Promise<object>} Heartbeat
      */
     async function checkWith(thresholds, result) {
@@ -150,17 +153,25 @@ describe("NTPMonitorType", () => {
             ...thresholds,
         };
         const heartbeat = {};
+        const results = Array.isArray(result) ? result : [result];
+        let call = 0;
         const originalQuery = ntp.queryNTP;
-        ntp.queryNTP = async () => ({
-            stratum: 2,
-            offset: 1.5,
-            rootDispersion: 10.2,
-            refid: "GPS",
-            roundTripDelay: 5.3,
-            leapIndicator: 0,
-            rtt: 5.4321,
-            ...result,
-        });
+        ntp.queryNTP = async () => {
+            const entry = results[Math.min(call++, results.length - 1)];
+            if (entry instanceof Error) {
+                throw entry;
+            }
+            return {
+                stratum: 2,
+                offset: 1.5,
+                rootDispersion: 10.2,
+                refid: "GPS",
+                roundTripDelay: 5.3,
+                leapIndicator: 0,
+                rtt: 5.4321,
+                ...entry,
+            };
+        };
         try {
             await ntp.check(monitor, heartbeat, null);
             return heartbeat;
@@ -190,16 +201,64 @@ describe("NTPMonitorType", () => {
     test("check() throws when offset exceeds threshold", async () => {
         await assert.rejects(
             () => checkWith({ ntp_time_offset_threshold: 100 }, { offset: -150.5 }),
-            /Time offset -150\.500ms exceeds threshold 100ms/
+            /Time offset -150\.500±2\.650ms exceeds threshold 100ms/
         );
+    });
+
+    test("check() tolerates an offset within its error bound of delay/2", async () => {
+        // |offset| - delay/2 = 3.534 - 3.335 < 1.5: the deviation may be path asymmetry
+        const heartbeat = await checkWith({ ntp_time_offset_threshold: 1.5 }, { offset: -3.534, roundTripDelay: 6.67 });
+        assert.strictEqual(heartbeat.status, UP);
+        await assert.rejects(
+            () => checkWith({ ntp_time_offset_threshold: 1.5 }, { offset: -3.534, roundTripDelay: 0.5 }),
+            /Time offset -3\.534±0\.250ms exceeds threshold 1\.5ms/
+        );
+    });
+
+    test("check() uses the reply with the lowest round-trip delay", async () => {
+        const heartbeat = await checkWith({ ntp_time_offset_threshold: 1 }, [
+            { offset: -2.5, roundTripDelay: 3.0, rtt: 3.1 },
+            { offset: -0.2, roundTripDelay: 0.4, rtt: 0.45 },
+            { offset: -1.8, roundTripDelay: 2.0, rtt: 2.1 },
+        ]);
+        assert.strictEqual(heartbeat.status, UP);
+        assert.match(heartbeat.msg, /Offset: -0\.200±0\.200ms/);
+        assert.strictEqual(heartbeat.ping, 0.45);
+    });
+
+    test("check() succeeds when only some requests are answered", async () => {
+        const heartbeat = await checkWith({}, [
+            new Error("NTP request timed out"),
+            {},
+            new Error("NTP request timed out"),
+        ]);
+        assert.strictEqual(heartbeat.status, UP);
+    });
+
+    test("check() fails when no request is answered", async () => {
+        await assert.rejects(() => checkWith({}, [new Error("NTP request timed out")]), /timed out/);
+    });
+
+    test("check() stops sending after a Kiss-o'-Death", async () => {
+        const kod = Object.assign(new Error("NTP server sent Kiss-o'-Death: RATE"), { kissOfDeath: true });
+        // A KoD after a good reply: the good reply is used and no further request is sent
+        // (a third reply would win on delay and fail the offset threshold)
+        const heartbeat = await checkWith({ ntp_time_offset_threshold: 1 }, [
+            { offset: 0.1, roundTripDelay: 0.5 },
+            kod,
+            { offset: 999, roundTripDelay: 0 },
+        ]);
+        assert.strictEqual(heartbeat.status, UP);
+        // A KoD on the first request: DOWN with the KoD message
+        await assert.rejects(() => checkWith({}, [kod, {}]), /Kiss-o'-Death: RATE/);
     });
 
     test("check() supports sub-millisecond offset thresholds", async () => {
         await assert.rejects(
-            () => checkWith({ ntp_time_offset_threshold: 0.5 }, { offset: 0.75 }),
-            /Time offset 0\.750ms exceeds threshold 0\.5ms/
+            () => checkWith({ ntp_time_offset_threshold: 0.5 }, { offset: 0.75, roundTripDelay: 0.2 }),
+            /Time offset 0\.750±0\.100ms exceeds threshold 0\.5ms/
         );
-        const heartbeat = await checkWith({ ntp_time_offset_threshold: 0.5 }, { offset: -0.25 });
+        const heartbeat = await checkWith({ ntp_time_offset_threshold: 0.5 }, { offset: -0.35, roundTripDelay: 0.2 });
         assert.strictEqual(heartbeat.status, UP);
     });
 
@@ -215,7 +274,7 @@ describe("NTPMonitorType", () => {
         assert.strictEqual(heartbeat.status, UP);
         assert.match(heartbeat.msg, /Stratum: 2/);
         assert.match(heartbeat.msg, /RefID: GPS/);
-        assert.match(heartbeat.msg, /Offset: 1\.500ms/);
+        assert.match(heartbeat.msg, /Offset: 1\.500±2\.650ms/);
         assert.match(heartbeat.msg, /Dispersion: 10\.200ms/);
         // ping is the client-side round trip time with microsecond precision
         assert.strictEqual(heartbeat.ping, 5.432);
@@ -223,7 +282,7 @@ describe("NTPMonitorType", () => {
 
     test("check() does not print a negative zero offset", async () => {
         const heartbeat = await checkWith({}, { offset: -0.0002 });
-        assert.match(heartbeat.msg, /Offset: 0\.000ms/);
+        assert.match(heartbeat.msg, /Offset: 0\.000±/);
     });
 
     /**

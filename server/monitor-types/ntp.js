@@ -15,6 +15,13 @@ const MODE_CLIENT = 3;
 const MODE_SERVER = 4;
 const LEAP_ALARM = 3;
 
+// Requests per check; the reply with the lowest round-trip delay is used (RFC 5905 section 10)
+const NTP_SAMPLES = 3;
+// Spacing between requests, as in the iburst of ntpd and chronyd (RFC 8633 section 3.4)
+const NTP_SAMPLE_SPACING_MS = 2000;
+// Once a reply is in hand, do not wait longer than this for each further reply
+const NTP_EXTRA_SAMPLE_TIMEOUT_MS = 2000;
+
 /**
  * Current wall-clock time with sub-millisecond resolution
  * @returns {number} Milliseconds since the Unix epoch
@@ -53,6 +60,9 @@ function diffMs(a, b) {
 class NTPMonitorType extends MonitorType {
     name = "ntp";
 
+    sampleCount = NTP_SAMPLES;
+    sampleSpacingMs = NTP_SAMPLE_SPACING_MS;
+
     /**
      * @inheritdoc
      */
@@ -64,14 +74,18 @@ class NTPMonitorType extends MonitorType {
         const port = monitor.port || 123;
         const timeout = (monitor.timeout || 10) * 1000;
 
-        const ntpResult = await this.queryNTP(monitor.hostname, port, timeout);
+        const ntpResult = await this.querySamples(monitor.hostname, port, timeout);
 
         const { stratum, offset, rootDispersion, refid, roundTripDelay, leapIndicator, rtt } = ntpResult;
+
+        // The true offset lies within offset +/- delay/2: path asymmetry cannot be measured
+        // from the client side (RFC 5905 section 8)
+        const offsetError = Math.max(roundTripDelay, 0) / 2;
 
         // Network round trip as seen by the client (t4 - t1), with microsecond precision
         heartbeat.ping = Math.round(rtt * 1000) / 1000;
 
-        heartbeat.msg = `Stratum: ${stratum}, RefID: ${refid}, Offset: ${formatMs(offset)}ms, Delay: ${formatMs(roundTripDelay)}ms, Dispersion: ${formatMs(rootDispersion)}ms`;
+        heartbeat.msg = `Stratum: ${stratum}, RefID: ${refid}, Offset: ${formatMs(offset)}±${formatMs(offsetError)}ms, Delay: ${formatMs(roundTripDelay)}ms, Dispersion: ${formatMs(rootDispersion)}ms`;
 
         if (stratum === 16) {
             throw new Error("NTP server is unsynchronized (stratum 16)");
@@ -86,9 +100,12 @@ class NTPMonitorType extends MonitorType {
             throw new Error(`Stratum ${stratum} meets or exceeds threshold ${stratumThreshold}`);
         }
 
+        // Only alert when the offset exceeds the threshold even at the edge of its error bound
         const offsetThreshold = monitor.ntp_time_offset_threshold || 1000;
-        if (Math.abs(offset) >= offsetThreshold) {
-            throw new Error(`Time offset ${formatMs(offset)}ms exceeds threshold ${offsetThreshold}ms`);
+        if (Math.abs(offset) - offsetError >= offsetThreshold) {
+            throw new Error(
+                `Time offset ${formatMs(offset)}±${formatMs(offsetError)}ms exceeds threshold ${offsetThreshold}ms`
+            );
         }
 
         const dispersionThreshold = monitor.ntp_root_dispersion_threshold || 500;
@@ -97,6 +114,53 @@ class NTPMonitorType extends MonitorType {
         }
 
         heartbeat.status = UP;
+    }
+
+    /**
+     * Send several requests and return the reply with the lowest round-trip delay,
+     * which carries the smallest offset error (the clock filter idea of RFC 5905 section 10).
+     * All requests together stay within the timeout, and once a reply is in hand each further
+     * request waits at most NTP_EXTRA_SAMPLE_TIMEOUT_MS. A failed request is skipped as long as
+     * another one succeeds; a Kiss-o'-Death stops further requests.
+     * @param {string} hostname NTP server hostname or IP
+     * @param {number} port NTP server port (usually 123)
+     * @param {number} timeout Timeout for the whole check, in milliseconds
+     * @returns {Promise<object>} Parsed NTP response data of the best reply
+     */
+    async querySamples(hostname, port, timeout) {
+        const deadline = Date.now() + timeout;
+        let best = null;
+        let lastError = null;
+
+        for (let i = 0; i < this.sampleCount; i++) {
+            if (i > 0) {
+                if (deadline - Date.now() <= this.sampleSpacingMs) {
+                    break;
+                }
+                await new Promise((resolve) => setTimeout(resolve, this.sampleSpacingMs));
+            }
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                const limit = best ? Math.min(remaining, NTP_EXTRA_SAMPLE_TIMEOUT_MS) : remaining;
+                const result = await this.queryNTP(hostname, port, limit);
+                if (!best || result.roundTripDelay < best.roundTripDelay) {
+                    best = result;
+                }
+            } catch (err) {
+                lastError = err;
+                if (err.kissOfDeath) {
+                    break;
+                }
+            }
+        }
+
+        if (!best) {
+            throw lastError || new Error("NTP request timed out");
+        }
+        return best;
     }
 
     /**
@@ -242,7 +306,9 @@ class NTPMonitorType extends MonitorType {
         }
 
         if (stratum === 0) {
-            throw new Error(`NTP server sent Kiss-o'-Death: ${refid}`);
+            const err = new Error(`NTP server sent Kiss-o'-Death: ${refid}`);
+            err.kissOfDeath = true;
+            throw err;
         }
 
         // Root delay / dispersion: unsigned 16.16 fixed-point seconds
